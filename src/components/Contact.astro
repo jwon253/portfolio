@@ -1,0 +1,79 @@
+---
+import { site } from '../config';
+
+const { email, github, linkedin } = site.links;
+---
+
+<section id="contact">
+  <div class="container contact reveal">
+    <p class="section-label">Contact</p>
+    <h2 class="section-title">Let's talk</h2>
+    <p class="lead">Open to opportunities and interesting projects. The fastest way to reach me is below.</p>
+
+    <div class="actions">
+      {
+        email && (
+          <>
+            <a class="btn btn-primary" href={`mailto:${email}`}>{email}</a>
+            <button class="btn copy" type="button" data-copy={email}>Copy email</button>
+          </>
+        )
+      }
+      <a class="btn" href={github} target="_blank" rel="noopener">GitHub ↗</a>
+      {linkedin && <a class="btn" href={linkedin} target="_blank" rel="noopener">LinkedIn ↗</a>}
+    </div>
+  </div>
+</section>
+
+<footer class="container footer">
+  <span>© {new Date().getFullYear()} {site.name}</span>
+  <span>Built with Astro, hosted on Vercel</span>
+</footer>
+
+<style>
+  .contact {
+    text-align: center;
+  }
+  .lead {
+    color: var(--muted);
+    max-width: 48ch;
+    margin: -1rem auto 2rem;
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.75rem;
+  }
+  .copy {
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding-block: 2rem;
+    border-top: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 0.85rem;
+  }
+</style>
+
+<script>
+  document.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(btn.dataset.copy!);
+        btn.textContent = 'Copied ✓';
+      } catch {
+        btn.textContent = 'Copy failed';
+      }
+      setTimeout(() => (btn.textContent = 'Copy email'), 2000);
+    });
+  });
+</script>

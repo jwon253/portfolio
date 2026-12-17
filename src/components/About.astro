@@ -1,0 +1,67 @@
+---
+import { site } from '../config';
+import { projects } from '../data/projects';
+
+// Skills are pulled from the projects' stacks so this stays in sync.
+const skills = [...new Set(projects.flatMap((p) => p.stack))].sort((a, b) => a.localeCompare(b));
+---
+
+<section id="about">
+  <div class="container about">
+    <div class="reveal">
+      <p class="section-label">About</p>
+      <h2 class="section-title">A bit about me</h2>
+      {site.about.map((para) => <p class="para">{para}</p>)}
+    </div>
+    <div class="reveal">
+      <h3 class="skills-title">Tools I've shipped with</h3>
+      <ul class="skills">
+        {skills.map((s) => <li>{s}</li>)}
+      </ul>
+    </div>
+  </div>
+</section>
+
+<style>
+  .about {
+    display: grid;
+    grid-template-columns: 1.3fr 1fr;
+    gap: clamp(2rem, 6vw, 5rem);
+    align-items: start;
+  }
+  .para {
+    color: var(--muted);
+    max-width: 60ch;
+  }
+  .skills-title {
+    font-size: 1rem;
+    margin: 2.6rem 0 1rem;
+  }
+  .skills {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .skills li {
+    padding: 0.4rem 0.8rem;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    font-size: 0.9rem;
+    transition: border-color 0.2s, color 0.2s;
+  }
+  .skills li:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  @media (max-width: 800px) {
+    .about {
+      grid-template-columns: 1fr;
+    }
+    .skills-title {
+      margin-top: 0;
+    }
+  }
+</style>

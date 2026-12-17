@@ -1,0 +1,232 @@
+---
+import { projects } from '../data/projects';
+
+const tags = ['All', ...new Set(projects.flatMap((p) => p.tags))];
+---
+
+<section id="projects">
+  <div class="container">
+    <p class="section-label reveal">Selected work</p>
+    <h2 class="section-title reveal">Projects</h2>
+
+    <div class="filters reveal" role="group" aria-label="Filter projects">
+      {
+        tags.map((tag, i) => (
+          <button type="button" class="chip" data-filter={tag} aria-pressed={i === 0 ? 'true' : 'false'}>
+            {tag}
+          </button>
+        ))
+      }
+    </div>
+
+    <ul class="grid">
+      {
+        projects.map((p) => (
+          <li class="card reveal" data-tags={p.tags.join('|')}>
+            <div
+              class="thumb"
+              style={`--a:${p.accent[0]};--b:${p.accent[1]}`}
+            >
+              {p.image ? (
+                <img src={p.image} alt={`Screenshot of ${p.title}`} loading="lazy" />
+              ) : (
+                <span class="thumb-title" aria-hidden="true">{p.title}</span>
+              )}
+            </div>
+            <div class="body">
+              <h3>{p.title}</h3>
+              <p class="summary">{p.summary}</p>
+              <ul class="highlights">
+                {p.highlights.map((h) => <li>{h}</li>)}
+              </ul>
+              <ul class="stack" aria-label="Built with">
+                {p.stack.map((s) => <li>{s}</li>)}
+              </ul>
+              <div class="links">
+                {p.live && (
+                  <a class="btn btn-primary" href={p.live} target="_blank" rel="noopener">
+                    Live site ↗
+                  </a>
+                )}
+                {p.source && (
+                  <a class="btn" href={p.source} target="_blank" rel="noopener">
+                    Source ↗
+                  </a>
+                )}
+              </div>
+            </div>
+          </li>
+        ))
+      }
+    </ul>
+  </div>
+</section>
+
+<style>
+  .filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 2rem;
+  }
+  .chip {
+    font: inherit;
+    font-size: 0.9rem;
+    padding: 0.45rem 1rem;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .chip:hover {
+    color: var(--text);
+    border-color: var(--accent);
+  }
+  .chip[aria-pressed='true'] {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-ink);
+  }
+
+  .grid {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 460px), 1fr));
+    gap: 1.5rem;
+  }
+
+  .card {
+    display: flex;
+    flex-direction: column;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+    transition: transform 0.25s var(--ease), border-color 0.25s, box-shadow 0.25s, opacity 0.7s var(--ease),
+      translate 0.7s var(--ease);
+  }
+  .card:hover {
+    border-color: color-mix(in srgb, var(--accent) 50%, var(--border));
+    box-shadow: 0 20px 50px -20px var(--glow);
+  }
+  .card[hidden] {
+    display: none;
+  }
+
+  .thumb {
+    aspect-ratio: 16 / 8;
+    background:
+      radial-gradient(circle at 20% 20%, color-mix(in srgb, var(--a) 90%, white 10%), transparent 55%),
+      linear-gradient(135deg, var(--a), var(--b));
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+  }
+  .thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 0.5s var(--ease);
+  }
+  .card:hover .thumb img {
+    transform: scale(1.04);
+  }
+  .thumb-title {
+    font-size: clamp(1.6rem, 4vw, 2.4rem);
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    color: rgba(255, 255, 255, 0.92);
+    text-shadow: 0 2px 20px rgba(0, 0, 0, 0.25);
+    padding: 1rem;
+    text-align: center;
+  }
+
+  .body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+    padding: 1.5rem;
+    flex: 1;
+  }
+  h3 {
+    font-size: 1.35rem;
+  }
+  .summary {
+    margin: 0;
+    color: var(--muted);
+  }
+  .highlights {
+    margin: 0;
+    padding-left: 1.1rem;
+    font-size: 0.93rem;
+  }
+  .highlights li::marker {
+    color: var(--accent);
+  }
+  .stack {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+  .stack li {
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    padding: 0.2rem 0.55rem;
+    border-radius: 6px;
+    background: var(--bg-soft);
+    border: 1px solid var(--border);
+    color: var(--muted);
+  }
+  .links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    margin-top: auto;
+    padding-top: 0.5rem;
+  }
+</style>
+
+<script>
+  // Filter chips
+  const chips = document.querySelectorAll<HTMLButtonElement>('[data-filter]');
+  const cards = document.querySelectorAll<HTMLElement>('.card[data-tags]');
+
+  chips.forEach((chip) =>
+    chip.addEventListener('click', () => {
+      const tag = chip.dataset.filter!;
+      chips.forEach((c) => c.setAttribute('aria-pressed', String(c === chip)));
+      cards.forEach((card) => {
+        const match = tag === 'All' || card.dataset.tags!.split('|').includes(tag);
+        card.hidden = !match;
+        if (match) card.classList.add('is-visible');
+      });
+    }),
+  );
+
+  // Subtle 3D tilt on hover (mouse only, skipped for reduced motion)
+  const fine = matchMedia('(pointer: fine)').matches;
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (fine && !calm) {
+    cards.forEach((card) => {
+      card.addEventListener('pointermove', (e) => {
+        const r = card.getBoundingClientRect();
+        const x = (e.clientX - r.left) / r.width - 0.5;
+        const y = (e.clientY - r.top) / r.height - 0.5;
+        card.style.setProperty('--ry', `${x * 5}deg`);
+        card.style.setProperty('--rx', `${-y * 5}deg`);
+      });
+      card.addEventListener('pointerleave', () => {
+        card.style.removeProperty('--rx');
+        card.style.removeProperty('--ry');
+      });
+    });
+  }
+</script>

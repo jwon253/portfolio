@@ -1,0 +1,177 @@
+---
+import { site } from '../config';
+---
+
+<section id="activity" class="activity">
+  <div class="container">
+    <p class="section-label reveal">Live from GitHub</p>
+    <h2 class="section-title reveal">Recently worked on</h2>
+
+    <ul class="repos" data-repos data-user={site.githubUser} aria-live="polite">
+      {Array.from({ length: 6 }, () => <li class="repo skeleton" aria-hidden="true" />)}
+    </ul>
+    <p class="note" data-repos-note hidden></p>
+  </div>
+</section>
+
+<style>
+  .activity {
+    background: var(--bg-soft);
+    border-block: 1px solid var(--border);
+  }
+  .repos {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+    gap: 1rem;
+  }
+  .repos :global(.repo) {
+    min-height: 8.5rem;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    transition: border-color 0.2s, transform 0.2s var(--ease);
+  }
+  .repos :global(.repo:hover) {
+    border-color: var(--accent);
+    transform: translateY(-3px);
+  }
+  .repos :global(.repo a) {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    height: 100%;
+    padding: 1.2rem;
+    text-decoration: none;
+  }
+  .repos :global(.repo-name) {
+    font-weight: 700;
+  }
+  .repos :global(.repo-desc) {
+    margin: 0;
+    font-size: 0.9rem;
+    color: var(--muted);
+    flex: 1;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .repos :global(.repo-meta) {
+    display: flex;
+    gap: 1rem;
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    color: var(--muted);
+  }
+  .skeleton {
+    background: linear-gradient(90deg, var(--card) 0%, var(--border) 50%, var(--card) 100%) !important;
+    background-size: 200% 100% !important;
+    animation: shimmer 1.4s infinite linear;
+  }
+  @keyframes shimmer {
+    from { background-position: 200% 0; }
+    to { background-position: -200% 0; }
+  }
+  .note {
+    color: var(--muted);
+  }
+  .note a {
+    color: var(--accent);
+  }
+</style>
+
+<script>
+  interface Repo {
+    name: string;
+    description: string | null;
+    html_url: string;
+    language: string | null;
+    stargazers_count: number;
+    pushed_at: string;
+    fork: boolean;
+    archived: boolean;
+  }
+
+  const list = document.querySelector<HTMLUListElement>('[data-repos]')!;
+  const note = document.querySelector<HTMLParagraphElement>('[data-repos-note]')!;
+  const user = list.dataset.user!;
+  const CACHE_KEY = `gh-repos:${user}`;
+  const CACHE_MS = 30 * 60 * 1000; // GitHub allows 60 unauthenticated requests/hour per visitor
+
+  const timeAgo = (iso: string) => {
+    const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000);
+    if (days < 1) return 'today';
+    if (days === 1) return 'yesterday';
+    if (days < 30) return `${days} days ago`;
+    const months = Math.floor(days / 30);
+    if (months < 12) return `${months} month${months > 1 ? 's' : ''} ago`;
+    const years = Math.floor(months / 12);
+    return `${years} year${years > 1 ? 's' : ''} ago`;
+  };
+
+  // Built with DOM APIs + textContent so repo text can't inject HTML.
+  const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: string) => {
+    const node = document.createElement(tag);
+    node.className = cls;
+    if (text) node.textContent = text;
+    return node;
+  };
+
+  const render = (repos: Repo[]) => {
+    list.replaceChildren(
+      ...repos.map((r) => {
+        const li = el('li', 'repo');
+        const a = el('a', '');
+        a.href = r.html_url;
+        a.target = '_blank';
+        a.rel = 'noopener';
+        const meta = el('div', 'repo-meta');
+        if (r.language) meta.append(el('span', '', r.language));
+        if (r.stargazers_count) meta.append(el('span', '', `★ ${r.stargazers_count}`));
+        meta.append(el('span', '', `Updated ${timeAgo(r.pushed_at)}`));
+        a.append(el('span', 'repo-name', r.name), el('p', 'repo-desc', r.description ?? 'No description'), meta);
+        li.append(a);
+        return li;
+      }),
+    );
+  };
+
+  const fail = () => {
+    list.hidden = true;
+    note.hidden = false;
+    note.replaceChildren('Couldn’t load repositories right now. ');
+    const link = document.createElement('a');
+    link.href = `https://github.com/${user}?tab=repositories`;
+    link.textContent = 'See them on GitHub ↗';
+    note.append(link);
+  };
+
+  const load = async () => {
+    try {
+      const cached = JSON.parse(sessionStorage.getItem(CACHE_KEY) ?? 'null');
+      if (cached && Date.now() - cached.at < CACHE_MS) return render(cached.repos);
+    } catch {}
+
+    try {
+      const res = await fetch(`https://api.github.com/users/${user}/repos?sort=pushed&per_page=20`);
+      if (!res.ok) throw new Error(String(res.status));
+      const repos = ((await res.json()) as Repo[]).filter((r) => !r.fork && !r.archived).slice(0, 6);
+      if (!repos.length) return fail();
+      sessionStorage.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), repos }));
+      render(repos);
+    } catch {
+      fail();
+    }
+  };
+
+  // Only fetch once the section is close to the viewport.
+  new IntersectionObserver((entries, obs) => {
+    if (entries.some((e) => e.isIntersecting)) {
+      obs.disconnect();
+      load();
+    }
+  }, { rootMargin: '300px' }).observe(list);
+</script>
