@@ -15,21 +15,19 @@ npm run preview  # serve the production build
 
 | What | Where |
 |---|---|
-| Name, tagline, about text, links (email, LinkedIn, CV) | `src/config.ts` |
-| Projects (text, stack, tags, links, screenshot) | `src/data/projects.ts` |
+| Name, tagline, about text, GitHub and LinkedIn links | `src/config.ts` |
+| Projects (text, stack, links, screenshot) | `src/data/projects.ts` |
 | Colours, fonts, spacing | `src/styles/global.css` |
-| Screenshots, CV PDF, favicon | `public/` |
+| Project screenshots, favicon | `public/` |
 
 To add a screenshot, put it at e.g. `public/projects/catalyst.png` and set `image: '/projects/catalyst.png'` on the project. Without one, the card shows a gradient with the project name.
 
 ## Interactive features
 
-- Light/dark theme toggle (remembers your choice, defaults to the system setting)
-- Project filter chips, built from each project's `tags`
-- **Recently worked on**: your latest GitHub repos, fetched live in the browser and cached for 30 minutes
-- Scroll-in animations, a 3D tilt on the project cards, and a spotlight that follows the pointer in the hero
-- Mobile menu and copy-email button
-- Animations are turned off for visitors with "reduce motion" set
+- **Hero mesh** (`src/components/HeroMesh.astro`): a triangular line-art mesh generated fresh on each visit, shaped like a mountain ridge. Points drift slowly and are pushed away from the pointer, and nearby lines brighten. It stays clear of the hero text and pauses when scrolled out of view. Speed, density and repel strength are the constants at the top of the script
+- Light/dark theme toggle (remembers your choice, defaults to the system setting); the mesh follows it
+- Scroll-in animations and a 3D tilt on the project cards
+- Motion is turned off for visitors with "reduce motion" set; they see a still mesh
 
 ## Deploying to Vercel
 

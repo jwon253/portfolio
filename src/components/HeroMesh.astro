@@ -1,0 +1,289 @@
+---
+// Generative triangular-mesh background for the hero.
+// Points are scattered with a "mountain ridge" density, triangulated once (Delaunay),
+// then drift slowly and get pushed away from the pointer.
+---
+
+<canvas class="mesh" data-mesh aria-hidden="true"></canvas>
+
+<style>
+  .mesh {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    /* Fade out at the very bottom so it blends into the page. */
+    mask-image: linear-gradient(to bottom, #000 82%, transparent);
+  }
+</style>
+
+<script>
+  import Delaunator from 'delaunator';
+
+  // ---- Tuning knobs -------------------------------------------------------
+  const POINT_DENSITY = 1 / 3400; // points per px² before clamping
+  const MIN_POINTS = 140;
+  const MAX_POINTS = 440;
+  const DRIFT = [3, 9]; // px range each point wanders from home
+  const DRIFT_SPEED = 0.22; // lower = slower float
+  const REPEL_RADIUS = 150; // px (scaled down on small screens)
+  const REPEL_FORCE = 2.4;
+  const SPRING = 0.025; // pull back towards home
+  const DAMPING = 0.88;
+  // -------------------------------------------------------------------------
+
+  interface Pt {
+    hx: number; hy: number; // home position
+    x: number; y: number;   // current position
+    ox: number; oy: number; // offset from repulsion
+    vx: number; vy: number;
+    ax: number; ay: number; // drift amplitude
+    ph: number;             // drift phase
+    dot: number;            // vertex dot radius (0 = none)
+    da: number;             // dot alpha
+  }
+
+  const canvas = document.querySelector<HTMLCanvasElement>('[data-mesh]');
+  const ctx = canvas?.getContext('2d');
+
+  if (canvas && ctx) {
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let W = 0, H = 0, dpr = 1;
+    let pts: Pt[] = [];
+    let ea = new Uint16Array(0), eb = new Uint16Array(0), ealpha = new Float32Array(0);
+    let color = '232,234,240';
+    let radius = REPEL_RADIUS;
+    const pointer = { x: -1e4, y: -1e4 };
+    const BUCKETS = 10;
+    const bucketEdges: number[][] = Array.from({ length: BUCKETS }, () => []);
+
+    const rand = (a: number, b: number) => a + Math.random() * (b - a);
+    const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
+    const smooth = (u: number) => u * u * (3 - 2 * u);
+
+    // y of the mountain ridge at x: low on the left (behind the text), peaks rising on the right.
+    let ridgeSeed = [0, 0, 0];
+    const ridge = (x: number) => {
+      const u = clamp(x / W, 0, 1);
+      const narrow = W < 720;
+      const base = narrow ? H * (0.86 - 0.12 * u) : H * (0.84 - 0.46 * smooth(u));
+      const [s1, s2, s3] = ridgeSeed;
+      return (
+        base +
+        Math.sin(u * 13 + s1) * 0.05 * H +
+        Math.sin(u * 29 + s2) * 0.025 * H +
+        Math.abs(Math.sin(u * 61 + s3)) * -0.03 * H // jagged little peaks
+      );
+    };
+
+    // How likely a point is to be placed at (x, y), and how strong its lines are.
+    const weight = (x: number, y: number) => {
+      const r = ridge(x);
+      if (y > r) return 0.5 + 0.5 * Math.exp(-(y - r) / (0.1 * H)); // dense just under the ridge
+      const top = 0.17 * H;
+      if (y < top) return 0.06 + 0.22 * (1 - y / top); // thinner band along the top edge
+      return 0.022; // a few stray floating nodes
+    };
+
+    const build = () => {
+      const rect = canvas.getBoundingClientRect();
+      W = rect.width;
+      H = rect.height;
+      if (!W || !H) return;
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(W * dpr);
+      canvas.height = Math.round(H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      radius = W < 720 ? REPEL_RADIUS * 0.7 : REPEL_RADIUS;
+      ridgeSeed = [rand(0, 6), rand(0, 6), rand(0, 6)];
+
+      // Keep the mesh clear of the hero text (anything marked data-mesh-avoid).
+      const pad = 28;
+      const boxes = [...document.querySelectorAll<HTMLElement>('[data-mesh-avoid] > *')].map((el) => {
+        const b = el.getBoundingClientRect();
+        return { l: b.left - rect.left - pad, t: b.top - rect.top - pad, r: b.right - rect.left + pad, b: b.bottom - rect.top + pad };
+      });
+      const inText = (x: number, y: number) => boxes.some((b) => x > b.l && x < b.r && y > b.t && y < b.b);
+
+      const target = clamp(Math.round(W * H * POINT_DENSITY), MIN_POINTS, MAX_POINTS);
+      const homes: [number, number][] = [];
+      for (let i = 0; homes.length < target && i < target * 60; i++) {
+        const x = rand(-30, W + 30);
+        const y = rand(-30, H + 30);
+        if (!inText(x, y) && Math.random() < weight(x, y)) homes.push([x, y]);
+      }
+      // Anchor points past the bottom and side edges so the mesh runs off-canvas.
+      for (let x = -60; x <= W + 60; x += 70) homes.push([x + rand(-15, 15), H + rand(30, 70)]);
+
+      pts = homes.map(([hx, hy]) => {
+        const w = weight(hx, hy);
+        const stray = w < 0.05;
+        return {
+          hx, hy, x: hx, y: hy, ox: 0, oy: 0, vx: 0, vy: 0,
+          ax: rand(DRIFT[0], DRIFT[1]), ay: rand(DRIFT[0], DRIFT[1]),
+          ph: rand(0, Math.PI * 2),
+          dot: stray || Math.random() < 0.18 ? rand(1.2, 2.6) : 0,
+          da: stray ? 0.55 : 0.25 + 0.5 * Math.min(1, w),
+        };
+      });
+
+      // Triangulate once; the topology stays fixed while points move a little.
+      const d = Delaunator.from(pts, (p) => p.hx, (p) => p.hy);
+      const tri = d.triangles, half = d.halfedges;
+      const maxLen = clamp(Math.min(W, H) * 0.24, 110, 200);
+      const A: number[] = [], B: number[] = [], AL: number[] = [];
+      for (let e = 0; e < tri.length; e++) {
+        if (e < half[e]) continue; // each shared edge once
+        const a = tri[e], b = tri[e % 3 === 2 ? e - 2 : e + 1];
+        const p = pts[a], q = pts[b];
+        // Skip long edges so the sky stays open and the shape looks organic.
+        if (Math.hypot(p.hx - q.hx, p.hy - q.hy) > maxLen) continue;
+        // ...and edges that would cut across the text.
+        let crosses = false;
+        for (let s = 1; s < 8 && !crosses; s++) {
+          crosses = inText(p.hx + ((q.hx - p.hx) * s) / 8, p.hy + ((q.hy - p.hy) * s) / 8);
+        }
+        if (crosses) continue;
+        A.push(a);
+        B.push(b);
+        AL.push(0.12 + 0.5 * Math.min(1, weight((p.hx + q.hx) / 2, (p.hy + q.hy) / 2)));
+      }
+      ea = Uint16Array.from(A);
+      eb = Uint16Array.from(B);
+      ealpha = Float32Array.from(AL);
+    };
+
+    const step = (t: number) => {
+      const r2 = radius * radius;
+      for (const p of pts) {
+        const bx = p.hx + (calm ? 0 : p.ax * Math.sin(t * DRIFT_SPEED + p.ph));
+        const by = p.hy + (calm ? 0 : p.ay * Math.cos(t * DRIFT_SPEED * 0.85 + p.ph * 1.3));
+        if (!calm) {
+          const dx = bx + p.ox - pointer.x;
+          const dy = by + p.oy - pointer.y;
+          const dd = dx * dx + dy * dy;
+          if (dd < r2 && dd > 0.01) {
+            const dist = Math.sqrt(dd);
+            const f = (1 - dist / radius) ** 2 * REPEL_FORCE;
+            p.vx += (dx / dist) * f;
+            p.vy += (dy / dist) * f;
+          }
+          p.vx = (p.vx - p.ox * SPRING) * DAMPING;
+          p.vy = (p.vy - p.oy * SPRING) * DAMPING;
+          p.ox += p.vx;
+          p.oy += p.vy;
+        }
+        p.x = bx + p.ox;
+        p.y = by + p.oy;
+      }
+    };
+
+    const draw = () => {
+      ctx.clearRect(0, 0, W, H);
+      const glowR = radius * 1.3;
+      for (const list of bucketEdges) list.length = 0;
+
+      for (let i = 0; i < ea.length; i++) {
+        const p = pts[ea[i]], q = pts[eb[i]];
+        let a = ealpha[i];
+        // Lines near the pointer light up a little.
+        const mx = (p.x + q.x) / 2 - pointer.x, my = (p.y + q.y) / 2 - pointer.y;
+        const md = Math.sqrt(mx * mx + my * my);
+        if (md < glowR) a += 0.35 * (1 - md / glowR);
+        bucketEdges[Math.min(BUCKETS - 1, (a * BUCKETS) | 0)].push(i);
+      }
+
+      ctx.lineWidth = 1;
+      bucketEdges.forEach((list, b) => {
+        if (!list.length) return;
+        ctx.strokeStyle = `rgba(${color},${(b + 0.5) / BUCKETS})`;
+        ctx.beginPath();
+        for (const i of list) {
+          const p = pts[ea[i]], q = pts[eb[i]];
+          ctx.moveTo(p.x, p.y);
+          ctx.lineTo(q.x, q.y);
+        }
+        ctx.stroke();
+      });
+
+      for (const p of pts) {
+        if (!p.dot) continue;
+        ctx.fillStyle = `rgba(${color},${p.da})`;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.dot, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    };
+
+    // ---- Loop, visibility, input --------------------------------------------
+    let raf = 0;
+    let visible = true;
+    const frame = (ms: number) => {
+      step(ms / 1000);
+      draw();
+      raf = requestAnimationFrame(frame);
+    };
+    const start = () => {
+      if (calm) {
+        step(0);
+        draw();
+      } else if (!raf && visible) {
+        raf = requestAnimationFrame(frame);
+      }
+    };
+    const stop = () => {
+      cancelAnimationFrame(raf);
+      raf = 0;
+    };
+
+    const readColor = () => {
+      const v = getComputedStyle(document.documentElement).getPropertyValue('--mesh').trim();
+      if (v) color = v;
+      if (calm) draw();
+    };
+
+    readColor();
+    build();
+    start();
+
+    // Pause when the hero is scrolled out of view.
+    new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      visible ? start() : stop();
+    }).observe(canvas);
+
+    // Rebuild on real size changes (ignore small height jitter from mobile URL bars).
+    let lastW = W, lastH = H;
+    new ResizeObserver(() => {
+      const r = canvas.getBoundingClientRect();
+      if (Math.abs(r.width - lastW) < 1 && Math.abs(r.height - lastH) < 120) return;
+      lastW = r.width;
+      lastH = r.height;
+      build();
+      if (calm) start();
+    }).observe(canvas);
+
+    // Follow the theme toggle.
+    new MutationObserver(readColor).observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-theme'],
+    });
+
+    if (!calm) {
+      const move = (e: PointerEvent) => {
+        const r = canvas.getBoundingClientRect();
+        pointer.x = e.clientX - r.left;
+        pointer.y = e.clientY - r.top;
+      };
+      const away = () => {
+        pointer.x = pointer.y = -1e4;
+      };
+      window.addEventListener('pointermove', move, { passive: true });
+      window.addEventListener('pointerdown', move, { passive: true });
+      window.addEventListener('pointerup', (e) => e.pointerType !== 'mouse' && away());
+      document.documentElement.addEventListener('pointerleave', away);
+      window.addEventListener('blur', away);
+    }
+  }
+</script>

@@ -1,22 +1,11 @@
 ---
-import { Image } from 'astro:assets';
-import heroImg from '../assets/hero.jpg';
+import HeroMesh from './HeroMesh.astro';
 import { site } from '../config';
 ---
 
 <section class="hero" id="top">
-  <Image
-    src={heroImg}
-    alt=""
-    widths={[800, 1400, 2000, 2800]}
-    sizes="100vw"
-    loading="eager"
-    fetchpriority="high"
-    class="hero-img"
-    data-parallax
-  />
-  <div class="overlay" aria-hidden="true"></div>
-  <div class="container content">
+  <HeroMesh />
+  <div class="container content" data-mesh-avoid>
     <p class="eyebrow">{site.role} · {site.location}</p>
     <h1>{site.name}</h1>
     <p class="tagline">{site.tagline}</p>
@@ -32,50 +21,45 @@ import { site } from '../config';
     min-height: min(85svh, 780px);
     display: flex;
     align-items: center;
-    /* Bottom padding leaves room for the project cards that overlap the image. */
+    /* Bottom padding leaves room for the project cards that overlap the mesh. */
     padding-block: 6rem 11rem;
-    color: #fff;
-  }
-  .hero-img {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 115%;
-    object-fit: cover;
-    object-position: center 65%;
-    will-change: transform;
-  }
-  .overlay {
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(
-      to bottom,
-      rgba(6, 10, 24, 0.55) 0%,
-      rgba(6, 10, 24, 0.25) 45%,
-      var(--bg) 100%
-    );
   }
   .content {
     position: relative;
+    /* Own stacking layer, so the halo below sits above the canvas but under the text. */
+    z-index: 1;
+    /* Let the pointer reach the mesh everywhere except the text itself. */
+    pointer-events: none;
+  }
+  .content > * {
+    pointer-events: auto;
   }
   .eyebrow {
     font-family: var(--mono);
     font-size: 0.8rem;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: rgba(255, 255, 255, 0.75);
+    color: var(--accent);
     margin: 0 0 0.75rem;
   }
   h1 {
     font-size: clamp(2.75rem, 8vw, 5rem);
     font-weight: 800;
-    text-shadow: 0 2px 30px rgba(0, 0, 0, 0.35);
   }
   .tagline {
     max-width: 50ch;
     font-size: clamp(1.05rem, 2vw, 1.2rem);
-    color: rgba(255, 255, 255, 0.85);
+    color: var(--muted);
     margin: 1.25rem 0 0;
+  }
+  /* A soft halo behind the text keeps it readable where the mesh crosses it. */
+  .content::before {
+    content: '';
+    position: absolute;
+    inset: -2rem -3rem;
+    max-width: 44rem;
+    background: radial-gradient(ellipse at 30% 50%, var(--bg) 35%, transparent 72%);
+    z-index: -1;
   }
   @media (max-width: 720px) {
     .hero {
@@ -83,27 +67,3 @@ import { site } from '../config';
     }
   }
 </style>
-
-<script>
-  // Gentle parallax: the image drifts slower than the page while the hero is on screen.
-  const img = document.querySelector<HTMLElement>('[data-parallax]');
-  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (img && !calm) {
-    let ticking = false;
-    const update = () => {
-      const y = Math.min(window.scrollY, window.innerHeight);
-      img.style.transform = `translate3d(0, ${y * -0.25}px, 0)`;
-      ticking = false;
-    };
-    window.addEventListener(
-      'scroll',
-      () => {
-        if (!ticking) {
-          ticking = true;
-          requestAnimationFrame(update);
-        }
-      },
-      { passive: true },
-    );
-  }
-</script>

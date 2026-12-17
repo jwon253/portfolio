@@ -22,13 +22,11 @@ import { site } from '../config';
     top: 0;
     z-index: 50;
     height: 4rem;
-    /* White while it sits over the hero image. */
-    color: #fff;
+    color: var(--text);
     border-bottom: 1px solid transparent;
     transition: background-color 0.3s, border-color 0.3s, color 0.3s;
   }
   .nav.scrolled {
-    color: var(--text);
     background: color-mix(in srgb, var(--bg) 80%, transparent);
     backdrop-filter: blur(12px);
     border-bottom-color: var(--border);
@@ -82,8 +80,8 @@ import { site } from '../config';
   const nav = document.querySelector<HTMLElement>('[data-nav]')!;
   const themeBtn = document.querySelector<HTMLButtonElement>('[data-theme-toggle]')!;
 
-  // Switch to the solid style once the hero has mostly scrolled past.
-  const onScroll = () => nav.classList.toggle('scrolled', window.scrollY > window.innerHeight * 0.5);
+  // Solid background once the page has scrolled.
+  const onScroll = () => nav.classList.toggle('scrolled', window.scrollY > 8);
   onScroll();
   window.addEventListener('scroll', onScroll, { passive: true });
 

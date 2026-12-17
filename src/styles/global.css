@@ -17,6 +17,7 @@
   --accent: #7c8cff;
   --accent-ink: #0b0d12;
   --glow: rgba(124, 140, 255, 0.18);
+  --mesh: 214, 220, 235; /* hero mesh line colour (r, g, b) */
 }
 
 [data-theme='light'] {
@@ -30,6 +31,7 @@
   --accent: #4353e8;
   --accent-ink: #ffffff;
   --glow: rgba(67, 83, 232, 0.12);
+  --mesh: 22, 24, 29;
 }
 
 *,
