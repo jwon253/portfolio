@@ -1,21 +1,25 @@
 ---
+import { Image } from 'astro:assets';
+import heroImg from '../assets/hero.jpg';
 import { site } from '../config';
 ---
 
 <section class="hero" id="top">
-  <div class="glow" data-glow aria-hidden="true"></div>
-  <div class="container">
-    <p class="section-label">{site.role} · {site.location}</p>
-    <h1>
-      Hi, I'm {site.name.split(' ')[0]}.<br />
-      <span class="gradient">I build things for the web.</span>
-    </h1>
+  <Image
+    src={heroImg}
+    alt=""
+    widths={[800, 1400, 2000, 2800]}
+    sizes="100vw"
+    loading="eager"
+    fetchpriority="high"
+    class="hero-img"
+    data-parallax
+  />
+  <div class="overlay" aria-hidden="true"></div>
+  <div class="container content">
+    <p class="eyebrow">{site.role} · {site.location}</p>
+    <h1>{site.name}</h1>
     <p class="tagline">{site.tagline}</p>
-    <div class="cta">
-      <a class="btn btn-primary" href="#projects">See my work</a>
-      <a class="btn" href={site.links.github} target="_blank" rel="noopener">GitHub ↗</a>
-      {site.links.cv && <a class="btn" href={site.links.cv} target="_blank" rel="noopener">CV ↗</a>}
-    </div>
   </div>
 </section>
 
@@ -23,57 +27,83 @@ import { site } from '../config';
   .hero {
     position: relative;
     overflow: hidden;
-    padding-block: clamp(5rem, 14vw, 10rem) clamp(4rem, 10vw, 7rem);
+    /* Pull up under the transparent nav. */
+    margin-top: -4rem;
+    min-height: min(85svh, 780px);
+    display: flex;
+    align-items: center;
+    /* Bottom padding leaves room for the project cards that overlap the image. */
+    padding-block: 6rem 11rem;
+    color: #fff;
   }
-  .glow {
+  .hero-img {
     position: absolute;
-    inset: -40%;
-    background: radial-gradient(
-      600px circle at var(--x, 30%) var(--y, 30%),
-      var(--glow),
-      transparent 60%
+    inset: 0;
+    width: 100%;
+    height: 115%;
+    object-fit: cover;
+    object-position: center 65%;
+    will-change: transform;
+  }
+  .overlay {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      to bottom,
+      rgba(6, 10, 24, 0.55) 0%,
+      rgba(6, 10, 24, 0.25) 45%,
+      var(--bg) 100%
     );
-    pointer-events: none;
-    transition: background-position 0.2s;
+  }
+  .content {
+    position: relative;
+  }
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: 0.8rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.75);
+    margin: 0 0 0.75rem;
   }
   h1 {
-    position: relative;
-    font-size: clamp(2.5rem, 7vw, 4.75rem);
+    font-size: clamp(2.75rem, 8vw, 5rem);
     font-weight: 800;
-    max-width: 16ch;
-  }
-  .gradient {
-    background: linear-gradient(90deg, var(--accent), #c084fc, #f472b6);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
+    text-shadow: 0 2px 30px rgba(0, 0, 0, 0.35);
   }
   .tagline {
-    position: relative;
-    max-width: 52ch;
+    max-width: 50ch;
     font-size: clamp(1.05rem, 2vw, 1.2rem);
-    color: var(--muted);
-    margin: 1.5rem 0 2.25rem;
+    color: rgba(255, 255, 255, 0.85);
+    margin: 1.25rem 0 0;
   }
-  .cta {
-    position: relative;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.75rem;
+  @media (max-width: 720px) {
+    .hero {
+      padding-bottom: 7rem;
+    }
   }
 </style>
 
 <script>
-  // Spotlight that follows the pointer (desktop only; skipped for reduced motion).
-  const glow = document.querySelector<HTMLElement>('[data-glow]');
-  const hero = glow?.parentElement;
-  const fine = matchMedia('(pointer: fine)').matches;
+  // Gentle parallax: the image drifts slower than the page while the hero is on screen.
+  const img = document.querySelector<HTMLElement>('[data-parallax]');
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (glow && hero && fine && !calm) {
-    hero.addEventListener('pointermove', (e) => {
-      const r = glow.getBoundingClientRect();
-      glow.style.setProperty('--x', `${((e.clientX - r.left) / r.width) * 100}%`);
-      glow.style.setProperty('--y', `${((e.clientY - r.top) / r.height) * 100}%`);
-    });
+  if (img && !calm) {
+    let ticking = false;
+    const update = () => {
+      const y = Math.min(window.scrollY, window.innerHeight);
+      img.style.transform = `translate3d(0, ${y * -0.25}px, 0)`;
+      ticking = false;
+    };
+    window.addEventListener(
+      'scroll',
+      () => {
+        if (!ticking) {
+          ticking = true;
+          requestAnimationFrame(update);
+        }
+      },
+      { passive: true },
+    );
   }
 </script>
