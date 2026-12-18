@@ -6,7 +6,8 @@ const { github, linkedin } = site.links;
 
 <section id="about" class="about">
   <div class="container inner reveal">
-    <h2>About</h2>
+    <p class="eyebrow">{site.role} · {site.location}</p>
+    <h2>{site.name}</h2>
     <p>{site.about}</p>
 
     <ul class="socials">
@@ -38,8 +39,16 @@ const { github, linkedin } = site.links;
     max-width: 640px;
     text-align: center;
   }
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin: 0 0 0.5rem;
+  }
   h2 {
-    font-size: 1.5rem;
+    font-size: clamp(1.6rem, 4vw, 2rem);
     margin-bottom: 0.75rem;
   }
   p {

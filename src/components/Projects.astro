@@ -46,9 +46,8 @@ import { projects } from '../data/projects';
   .projects {
     position: relative;
     z-index: 1;
-    /* Overlap the bottom of the hero image. */
-    margin-top: -8rem;
-    padding-block: 0 3rem;
+    /* Starts below the hero, with a little breathing room. */
+    padding-block: 2rem 3rem;
   }
   .grid {
     list-style: none;
@@ -146,12 +145,6 @@ import { projects } from '../data/projects';
   .links .btn {
     padding: 0.5rem 1rem;
     font-size: 0.88rem;
-  }
-
-  @media (max-width: 720px) {
-    .projects {
-      margin-top: -5rem;
-    }
   }
 </style>
 

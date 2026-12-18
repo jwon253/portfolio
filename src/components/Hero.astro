@@ -5,11 +5,8 @@ import { site } from '../config';
 
 <section class="hero" id="top">
   <HeroMesh />
-  <div class="container content" data-mesh-avoid>
-    <p class="eyebrow">{site.role} · {site.location}</p>
-    <h1>{site.name}</h1>
-    <p class="tagline">{site.tagline}</p>
-  </div>
+  <!-- The hero is pure art; this keeps a page heading for screen readers and search engines. -->
+  <h1 class="visually-hidden">{site.name}, {site.role}</h1>
 </section>
 
 <style>
@@ -18,52 +15,8 @@ import { site } from '../config';
     overflow: hidden;
     /* Pull up under the transparent nav. */
     margin-top: -4rem;
-    min-height: min(85svh, 780px);
-    display: flex;
-    align-items: center;
-    /* Bottom padding leaves room for the project cards that overlap the mesh. */
-    padding-block: 6rem 11rem;
-  }
-  .content {
-    position: relative;
-    /* Own stacking layer, so the halo below sits above the canvas but under the text. */
-    z-index: 1;
-    /* Let the pointer reach the mesh everywhere except the text itself. */
-    pointer-events: none;
-  }
-  .content > * {
-    pointer-events: auto;
-  }
-  .eyebrow {
-    font-family: var(--mono);
-    font-size: 0.8rem;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--accent);
-    margin: 0 0 0.75rem;
-  }
-  h1 {
-    font-size: clamp(2.75rem, 8vw, 5rem);
-    font-weight: 800;
-  }
-  .tagline {
-    max-width: 50ch;
-    font-size: clamp(1.05rem, 2vw, 1.2rem);
-    color: var(--muted);
-    margin: 1.25rem 0 0;
-  }
-  /* A soft halo behind the text keeps it readable where the mesh crosses it. */
-  .content::before {
-    content: '';
-    position: absolute;
-    inset: -2rem -3rem;
-    max-width: 44rem;
-    background: radial-gradient(ellipse at 30% 50%, var(--bg) 35%, transparent 72%);
-    z-index: -1;
-  }
-  @media (max-width: 720px) {
-    .hero {
-      padding-bottom: 7rem;
-    }
+    /* Tall enough for the whole drawing at full width (it is 918 x 609, plus 24px above it),
+       but never taller than the screen; narrower than that, it is centred with space at the sides. */
+    height: clamp(460px, calc(100vw * 609 / 918 + 24px), 100svh);
   }
 </style>

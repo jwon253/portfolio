@@ -15,7 +15,7 @@ npm run preview  # serve the production build
 
 | What | Where |
 |---|---|
-| Name, tagline, about text, GitHub and LinkedIn links | `src/config.ts` |
+| Name, role, location, about text, GitHub and LinkedIn links (tagline is the page description) | `src/config.ts` |
 | Projects (text, stack, links, screenshot) | `src/data/projects.ts` |
 | Colours, fonts, spacing | `src/styles/global.css` |
 | Project screenshots, favicon | `public/` |
@@ -24,7 +24,7 @@ To add a screenshot, put it at e.g. `public/projects/catalyst.png` and set `imag
 
 ## Interactive features
 
-- **Hero mesh** (`src/components/HeroMesh.astro`): a triangular line-art mesh generated fresh on each visit, shaped like a mountain ridge. Points drift slowly and are pushed away from the pointer, and nearby lines brighten. It stays clear of the hero text and pauses when scrolled out of view. Speed, density and repel strength are the constants at the top of the script
+- **Hero mesh** (`src/components/HeroMesh.astro`): low-poly mountain line art drawn from `src/data/heroMesh.json`. The current drawing is hand-traced: `tools/hero-mesh/traced.svg` (straight red lines) is converted by `python tools/hero-mesh/from-svg.py`, which joins line ends that meet. The hero's height follows the drawing's shape, up to the full screen height, so the whole drawing shows. It's centred; narrow screens crop the sides around the river. To zoom in and trim the bottom instead, set `CROP` above 1. To change the art, edit the SVG and rerun the script. Alternatives: `tools/hero-mesh/generate.py` builds a procedural panorama from a 3D terrain (needs numpy, scipy, opencv-python; its last output is saved in `tools/hero-mesh/generated.json`), and `tools/hero-mesh/traced-from-shirt.json` is an earlier photo trace. Copy either over `src/data/heroMesh.json` to use it. The knobs at the top of the component set the line opacity, glow and motion. Points drift gently, nearer parts sway more than the far peaks (parallax), the mesh is pushed away from the pointer and nearby lines brighten
 - Light/dark theme toggle (remembers your choice, defaults to the system setting); the mesh follows it
 - Scroll-in animations and a 3D tilt on the project cards
 - Motion is turned off for visitors with "reduce motion" set; they see a still mesh
