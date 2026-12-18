@@ -241,12 +241,13 @@
         route = next;
         routeFrom = best;
       }
-      routeFade += ((best >= 0 && route.length ? 1 : 0) - routeFade) * 0.15;
+      const target = best >= 0 && route.length ? 1 : 0;
+      routeFade = calm ? target : routeFade + (target - routeFade) * 0.15; // reduced motion: no fade
     };
 
     const drawRoute = () => {
       if (routeFade < 0.02 || !route.length) return;
-      const t = Math.min(1, (now - routeAt) / PATH_DRAW_MS);
+      const t = calm ? 1 : Math.min(1, (now - routeAt) / PATH_DRAW_MS); // reduced motion: drawn at once
       const ease = 1 - (1 - t) ** 3;
       let total = 0;
       for (let i = 1; i < route.length; i++) {
@@ -340,10 +341,8 @@
         }
       }
 
-      if (!calm) {
-        updateRoute();
-        drawRoute();
-      }
+      updateRoute();
+      drawRoute();
     };
 
     // ---- Loop, visibility, input --------------------------------------------
@@ -407,14 +406,22 @@
       attributeFilter: ['data-theme'],
     });
 
-    if (!calm) {
+    {
+      // With reduced motion there's no animation loop, so redraw (once per frame at most) when
+      // the pointer moves: the mesh stays still and only the hover path changes.
+      let queued = 0;
+      const redraw = () => {
+        if (calm && !queued) queued = requestAnimationFrame(() => { queued = 0; draw(); });
+      };
       const move = (e: PointerEvent) => {
         const r = canvas.getBoundingClientRect();
         pointer.x = e.clientX - r.left;
         pointer.y = e.clientY - r.top;
+        redraw();
       };
       const away = () => {
         pointer.x = pointer.y = -1e4;
+        redraw();
       };
       window.addEventListener('pointermove', move, { passive: true });
       window.addEventListener('pointerdown', move, { passive: true });
