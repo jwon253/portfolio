@@ -1,0 +1,65 @@
+---
+import { site } from '../config';
+---
+
+<section id="skills" class="skills" aria-labelledby="skills-heading">
+  <div class="container reveal">
+    <h2 id="skills-heading" class="visually-hidden">Languages and frameworks</h2>
+    <dl class="groups">
+      {
+        site.skills.map((g) => (
+          <div class="group">
+            <dt>{g.group}</dt>
+            <dd>
+              <ul>
+                {g.items.map((s) => <li>{s}</li>)}
+              </ul>
+            </dd>
+          </div>
+        ))
+      }
+    </dl>
+  </div>
+</section>
+
+<style>
+  .skills {
+    position: relative;
+    z-index: 1;
+    padding-block: 1.5rem;
+  }
+  .groups {
+    margin: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+    gap: 1.25rem 2rem;
+  }
+  dt {
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 0.6rem;
+  }
+  dd {
+    margin: 0;
+  }
+  ul {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+  li {
+    font-family: var(--mono);
+    font-size: 0.8rem;
+    padding: 0.3rem 0.65rem;
+    border-radius: 6px;
+    background: var(--bg-soft);
+    border: 1px solid var(--border);
+    color: var(--text);
+  }
+</style>

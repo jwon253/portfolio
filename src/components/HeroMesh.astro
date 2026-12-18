@@ -25,6 +25,11 @@
   const MAX_STRETCH = 1.7; // on wide screens, stretch the drawing sideways up to this much to fill the width
   // The frosted haze behind the peaks is set per theme by --mesh-glow in global.css.
   const GLOW_DEPTH = 300; // drawing px the haze takes to fade out below the top
+  // Open space at the bottom-left of the drawing (drawing px, 918 x 609) where the About text sits
+  // on wide screens. If the text doesn't fit there, it stays in its place below the hero.
+  // The text hangs from the top of the box, just under the left bank, centred in the river mouth.
+  const ABOUT_BOX = { left: 200, right: 600, top: 350, bottom: 600 };
+  const ABOUT_MIN_WIDTH = 480; // px
   const LINE = 0.9; // line opacity
   const LINE_WIDTH = 1.4; // px, the same for every line
   const SWAY_PX = 9; // slow side-to-side movement of the nearest parts (far peaks move less)
@@ -58,6 +63,31 @@
     let glow = 0;
     let radius = REPEL_RADIUS;
     const pointer = { x: -1e4, y: -1e4 };
+    const about = document.querySelector<HTMLElement>('[data-about]');
+    const hero = canvas.parentElement;
+
+    // Put the About text into the open space in the drawing, if it fits.
+    const placeAbout = () => {
+      if (!about || !hero) return;
+      about.classList.remove('over-hero');
+      about.removeAttribute('style');
+      const x0 = Math.max(offX + ABOUT_BOX.left * scaleX, 16);
+      const x1 = Math.min(offX + ABOUT_BOX.right * scaleX, W - 16);
+      const y0 = TOP + ABOUT_BOX.top * scale;
+      const y1 = Math.min(TOP + ABOUT_BOX.bottom * scale, H);
+      if (x1 - x0 < ABOUT_MIN_WIDTH) return;
+      about.classList.add('over-hero');
+      Object.assign(about.style, {
+        left: `${x0}px`,
+        width: `${x1 - x0}px`,
+        top: `${hero.offsetTop + y0}px`,
+        height: `${y1 - y0}px`,
+      });
+      if (about.scrollHeight > y1 - y0 + 1) {
+        about.classList.remove('over-hero'); // too tight: leave it below the hero
+        about.removeAttribute('style');
+      }
+    };
 
     const build = () => {
       const rect = canvas.getBoundingClientRect();
@@ -104,6 +134,7 @@
         if (Math.max(A.bx, B.bx) < -60 || Math.min(A.bx, B.bx) > W + 60 || Math.min(A.by, B.by) > H + 60) continue;
         groups[0].edges.push(e[i], e[i + 1]);
       }
+      placeAbout();
     };
 
     const step = (time: number) => {
@@ -221,6 +252,9 @@
     readTheme();
     build();
     start();
+    // The text's size changes once the web font loads, so check the fit again then.
+    document.fonts?.addEventListener('loadingdone', placeAbout);
+    window.addEventListener('load', placeAbout);
 
     // Pause when the hero is scrolled out of view.
     new IntersectionObserver(([entry]) => {
