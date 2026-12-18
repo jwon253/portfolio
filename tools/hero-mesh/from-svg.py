@@ -9,7 +9,8 @@ Usage (from the project root):
   line that overshoots another by under OVERSHOOT px is cut to end on it.
 - The hero shows the whole drawing height (zooming in up to CROP times, which trims the
   foreground at the bottom) and centres it; narrow screens crop the sides around the river.
-- The skyline (top outline) is saved for the glow behind the peaks.
+- The skyline (top outline) is saved for the glow behind the peaks, and the summits on it
+  for the hover path to the nearest peak.
 """
 import json, math, re, sys
 from pathlib import Path
@@ -242,6 +243,29 @@ for q in sky:  # drop points on a straight run
     out.append(q)
 sky = [[round(x, 2), round(y, 2)] for x, y in out]
 
+# --- summits: skyline tops that stand out from the ridge ------------------------
+# A top counts if, walking along the skyline either way, it drops at least PEAK_DIP px
+# before reaching anything higher (or the edge). Used for the hover path to the nearest peak.
+PEAK_DIP = 5
+def sky_y(x):
+    for (ax, ay), (bx, by) in zip(sky, sky[1:]):
+        if ax <= x <= bx and bx > ax:
+            return ay + (x - ax) / (bx - ax) * (by - ay)
+    return None
+ridge = sorted((nodes[i][0], nodes[i][1], i) for i in range(len(nodes))
+               if (t := sky_y(nodes[i][0])) is not None and abs(t - nodes[i][1]) < 0.6)
+def dip(k, step):
+    """How far the skyline falls from ridge[k] before something higher (step = -1 left, 1 right)."""
+    y, low, j = ridge[k][1], ridge[k][1], k + step
+    while 0 <= j < len(ridge):
+        if ridge[j][1] < y - 0.05:
+            return low - y
+        low = max(low, ridge[j][1])
+        j += step
+    return float('inf')
+peaks = [i for k, (x, y, i) in enumerate(ridge)
+         if min(dip(k, -1), dip(k, 1)) >= PEAK_DIP]
+
 # the river runs between the two foreground banks, a little right of centre
 focus = shift_all + w * 0.5
 
@@ -252,6 +276,7 @@ data = {
     'nodes': [v for n in nodes for v in n],
     'edges': [v for e in out_edges for v in e],
     'sky': [v for p in sky for v in p],
+    'peaks': peaks,
     'crop': CROP,
 }
 Path('src/data/heroMesh.json').write_text(json.dumps(data, separators=(',', ':')))
