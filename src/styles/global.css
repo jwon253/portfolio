@@ -18,6 +18,7 @@
   --accent-ink: #0b0d12;
   --glow: rgba(124, 140, 255, 0.18);
   --mesh: 214, 220, 235; /* hero mesh line colour (r, g, b) */
+  --mesh-glow: 0.5; /* frosted haze behind the peaks (0 = none) */
 }
 
 [data-theme='light'] {
@@ -32,6 +33,7 @@
   --accent-ink: #ffffff;
   --glow: rgba(67, 83, 232, 0.12);
   --mesh: 22, 24, 29;
+  --mesh-glow: 0.38;
 }
 
 *,

@@ -15,8 +15,8 @@ import { site } from '../config';
     overflow: hidden;
     /* Pull up under the transparent nav. */
     margin-top: -4rem;
-    /* Tall enough for the whole drawing at full width (it is 918 x 609, plus 24px above it),
+    /* Tall enough for the whole drawing at full width (it is 918 x 609, plus 76px above it so the peaks clear the nav bar),
        but never taller than the screen; narrower than that, it is centred with space at the sides. */
-    height: clamp(460px, calc(100vw * 609 / 918 + 24px), 100svh);
+    height: clamp(460px, calc(100vw * 609 / 918 + 76px), 100svh);
   }
 </style>

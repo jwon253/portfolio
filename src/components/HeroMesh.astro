@@ -21,8 +21,10 @@
   import mesh from '../data/heroMesh.json';
 
   // ---- Tuning knobs -------------------------------------------------------
-  const TOP = 24; // px from the top of the hero to the top of the drawing
-  const GLOW = 0.13; // soft glow behind the peaks, like the faded print (0 = none)
+  const TOP = 76; // px from the top of the hero to the top of the drawing (clears the 64px nav bar)
+  const MAX_STRETCH = 1.7; // on wide screens, stretch the drawing sideways up to this much to fill the width
+  // The frosted haze behind the peaks is set per theme by --mesh-glow in global.css.
+  const GLOW_DEPTH = 300; // drawing px the haze takes to fade out below the top
   const LINE = 0.9; // line opacity
   const LINE_WIDTH = 1.4; // px, the same for every line
   const SWAY_PX = 9; // slow side-to-side movement of the nearest parts (far peaks move less)
@@ -48,11 +50,12 @@
 
   if (canvas && ctx) {
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let W = 0, H = 0, scale = 1, offX = 0;
+    let W = 0, H = 0, scale = 1, scaleX = 1, offX = 0;
     let pts: Pt[] = [];
     // Edges to draw, grouped by line width (one width for now).
     const groups: { width: number; edges: number[] }[] = [];
     let lineRgb = '214, 220, 235';
+    let glow = 0;
     let radius = REPEL_RADIUS;
     const pointer = { x: -1e4, y: -1e4 };
 
@@ -79,14 +82,17 @@
       scale = data.crop
         ? Math.min(Math.max(W / (mesh.width - left), fitH), fitH * data.crop)
         : Math.max(W / (mesh.width - left), fitH);
-      offX = (mesh.width - left) * scale <= W
-        ? (W - (mesh.width + left) * scale) / 2 // narrower than the screen: centre it
-        : Math.min(-left * scale, Math.max(W - mesh.width * scale, W / 2 - focus * scale));
+      // Wider screen than drawing: stretch it sideways (height unchanged) to fill the width,
+      // up to MAX_STRETCH; past that it is centred with space at the sides.
+      scaleX = Math.max(scale, Math.min(W / (mesh.width - left), scale * MAX_STRETCH));
+      offX = (mesh.width - left) * scaleX <= W
+        ? (W - (mesh.width + left) * scaleX) / 2 // narrower than the screen: centre it
+        : Math.min(-left * scaleX, Math.max(W - mesh.width * scaleX, W / 2 - focus * scaleX));
 
       const n = mesh.nodes;
       pts = [];
       for (let i = 0; i < n.length; i += 2) {
-        const x = offX + n[i] * scale, y = TOP + n[i + 1] * scale;
+        const x = offX + n[i] * scaleX, y = TOP + n[i + 1] * scale;
         pts.push({ bx: x, by: y, depth: n[i + 1] / mesh.height, phase: (i * 2.399) % (Math.PI * 2), ox: 0, oy: 0, vx: 0, vy: 0, px: x, py: y });
       }
       groups.length = 0;
@@ -133,15 +139,17 @@
       ctx.clearRect(0, 0, W, H);
 
       // Soft glow behind the peaks, fading downwards, clipped to the skyline.
-      if (GLOW > 0) {
+      if (glow > 0) {
         const s = mesh.sky;
         ctx.beginPath();
-        ctx.moveTo(offX + s[0] * scale, H);
-        for (let i = 0; i < s.length; i += 2) ctx.lineTo(offX + s[i] * scale, TOP + s[i + 1] * scale);
-        ctx.lineTo(offX + s[s.length - 2] * scale, H);
+        ctx.moveTo(offX + s[0] * scaleX, H);
+        for (let i = 0; i < s.length; i += 2) ctx.lineTo(offX + s[i] * scaleX, TOP + s[i + 1] * scale);
+        ctx.lineTo(offX + s[s.length - 2] * scaleX, H);
         ctx.closePath();
-        const g = ctx.createLinearGradient(0, TOP, 0, TOP + 260 * scale);
-        g.addColorStop(0, `rgba(${lineRgb}, ${GLOW})`);
+        // Brightest around the summits, then a quick fall-off and a long soft tail.
+        const g = ctx.createLinearGradient(0, TOP, 0, TOP + GLOW_DEPTH * scale);
+        g.addColorStop(0, `rgba(${lineRgb}, ${glow})`);
+        g.addColorStop(0.35, `rgba(${lineRgb}, ${(glow * 0.5).toFixed(3)})`);
         g.addColorStop(1, `rgba(${lineRgb}, 0)`);
         ctx.fillStyle = g;
         ctx.fill();
@@ -203,8 +211,10 @@
     };
 
     const readTheme = () => {
-      const line = getComputedStyle(document.documentElement).getPropertyValue('--mesh').trim();
+      const css = getComputedStyle(document.documentElement);
+      const line = css.getPropertyValue('--mesh').trim();
       if (line) lineRgb = line;
+      glow = parseFloat(css.getPropertyValue('--mesh-glow')) || 0;
       if (calm) draw();
     };
 

@@ -19,7 +19,7 @@ JOIN = 5.0      # px: separate corners closer than this are joined (a corner dra
 REACH = 12.0    # px: a loose line end is attached to the nearest corner or line this close
 OVERSHOOT = 6.0 # px: a line crossing another this close to its end is cut to meet it
 BORDER = 8.0    # px: line ends this close to the drawing's edge are left loose
-EDGE = 6.0      # px: points this close to the left/right border are put exactly on it
+EDGE = 13.0     # px: points this close to the left/right border are put exactly on it
 MIRROR = False  # add flipped copies left and right (looks like a kaleidoscope; off)
 CROP = 1.0      # how far the hero may zoom past fitting the full height (above 1 trims the bottom)
 
@@ -207,19 +207,40 @@ for c, flip in enumerate(copies):
 out_edges = sorted({(min(a, b), max(a, b)) for a, b in out_edges if a != b})
 total_w = 3 * w if MIRROR else w
 
-# --- skyline: highest line at each x ----------------------------------------
-STEP = 8
-sky = []
-x = 0.0
-while x <= total_w:
-    top = h
+# --- skyline: the exact top outline of the lines ------------------------------
+# It can only turn at a point or where two lines cross, so test the height just either side
+# of each of those x positions and keep the corners.
+def top_at(x):
+    top = None
     for a, b in out_edges:
         (ax, ay), (bx, by) = nodes[a], nodes[b]
-        if min(ax, bx) <= x <= max(ax, bx) and ax != bx:
-            t = (x - ax) / (bx - ax)
-            top = min(top, ay + t * (by - ay))
-    sky.append([round(x, 1), round(top, 1)])
-    x += STEP
+        if ax == bx:
+            continue
+        if min(ax, bx) <= x <= max(ax, bx):
+            y = ay + (x - ax) / (bx - ax) * (by - ay)
+            top = y if top is None else min(top, y)
+    return top
+
+xs = {n[0] for n in nodes}
+segs2 = [(nodes[a], nodes[b]) for a, b in out_edges]
+for k in range(len(segs2)):
+    (p1, p2) = segs2[k]
+    for p3, p4 in segs2[k + 1:]:
+        r = crossing(p1, p2, p3, p4)
+        if r:
+            xs.add(p1[0] + r[0] * (p2[0] - p1[0]))
+cand = sorted({min(max(x + d, 0.0), total_w) for x in xs for d in (-1e-4, 0.0, 1e-4)})
+sky = [(x, top_at(x)) for x in cand]
+sky = [p for p in sky if p[1] is not None]
+out = []
+for q in sky:  # drop points on a straight run
+    if len(out) >= 2:
+        (ax, ay), (bx, by) = out[-2], out[-1]
+        if abs((bx - ax) * (q[1] - ay) - (by - ay) * (q[0] - ax)) < 0.05 * max(1e-9, q[0] - ax):
+            out[-1] = q
+            continue
+    out.append(q)
+sky = [[round(x, 2), round(y, 2)] for x, y in out]
 
 # the river runs between the two foreground banks, a little right of centre
 focus = shift_all + w * 0.5
